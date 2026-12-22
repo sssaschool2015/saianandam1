@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "EventSettings": {
+      "title": "EventSettings",
+      "description": "Public display settings for the Sri Satya Sai Anandam Hostel Parents Food Competition.",
+      "type": "object",
+      "properties": {
+        "hostelName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "eventDateLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "venueLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "reportingTimeLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "hostelName",
+        "schoolName",
+        "eventDateLabel",
+        "venueLabel",
+        "reportingTimeLabel",
+        "updatedAt"
+      ]
+    },
+    "OrganizerConfig": {
+      "title": "OrganizerConfig",
+      "description": "Private organizer configuration linking the live Google Sheet.",
+      "type": "object",
+      "properties": {
+        "sheetId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "sheetUrl": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 300,
+          "pattern": "^https://docs\\.google\\.com/spreadsheets/d/[a-zA-Z0-9_-]+"
+        },
+        "sheetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sheetId",
+        "sheetUrl",
+        "sheetTitle",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Organizer-synced cloud backup of a parent registration entry (no photo blobs).",
+      "type": "object",
+      "properties": {
+        "passId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9-]+$"
+        },
+        "parentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 260
+        },
+        "dishNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "registeredAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "checkedIn": {
+          "type": "boolean"
+        },
+        "sheetSynced": {
+          "type": "boolean"
+        },
+        "parentEmailSent": {
+          "type": "boolean"
+        },
+        "organizerNotified": {
+          "type": "boolean"
+        },
+        "syncedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "passId",
+        "parentName",
+        "studentName",
+        "phoneNumber",
+        "email",
+        "address",
+        "dishNote",
+        "registeredAt",
+        "checkedIn",
+        "sheetSynced",
+        "parentEmailSent",
+        "organizerNotified",
+        "syncedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted organizer RBAC marker document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/EventSettings" },
+      "description": "Public non-PII competition schedule and venue settings."
+    },
+    "/organizerConfig/{configId}": {
+      "schema": { "$ref": "#/entities/OrganizerConfig" },
+      "description": "Private organizer Google Sheet linkage."
+    },
+    "/registrations/{passId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Private parent registration backups readable and writable only by the verified organizer."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin allowlist markers (server-managed)."
+    }
+  }
+}

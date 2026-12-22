@@ -1,0 +1,6 @@
+{
+  "name": "Sri Satya Sai Anandam Hostel Food Competition",
+  "description": "Official registration portal, private digital pass generator, Excel workbook export, and organizer Google Sheets and Gmail desk for the Sri Satya Sai Anandam Hostel Parents Food Competition.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

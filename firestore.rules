@@ -1,0 +1,206 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared hardened primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sssaschool2015@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEventSettings(data) {
+      return data.keys().hasAll([
+          'hostelName',
+          'schoolName',
+          'eventDateLabel',
+          'venueLabel',
+          'reportingTimeLabel',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'hostelName',
+          'schoolName',
+          'eventDateLabel',
+          'venueLabel',
+          'reportingTimeLabel',
+          'updatedAt'
+        ]) &&
+        data.hostelName is string && data.hostelName.size() >= 2 && data.hostelName.size() <= 100 &&
+        data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 100 &&
+        data.eventDateLabel is string && data.eventDateLabel.size() >= 2 && data.eventDateLabel.size() <= 80 &&
+        data.venueLabel is string && data.venueLabel.size() >= 2 && data.venueLabel.size() <= 100 &&
+        data.reportingTimeLabel is string && data.reportingTimeLabel.size() >= 2 && data.reportingTimeLabel.size() <= 80 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrganizerConfig(data) {
+      return data.keys().hasAll([
+          'sheetId',
+          'sheetUrl',
+          'sheetTitle',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sheetId',
+          'sheetUrl',
+          'sheetTitle',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.sheetId is string && data.sheetId.size() >= 10 && data.sheetId.size() <= 120 && data.sheetId.matches('^[a-zA-Z0-9_-]+$') &&
+        data.sheetUrl is string && data.sheetUrl.size() >= 15 && data.sheetUrl.size() <= 300 && data.sheetUrl.matches('^https://docs\\.google\\.com/spreadsheets/d/[a-zA-Z0-9_-]+.*$') &&
+        data.sheetTitle is string && data.sheetTitle.size() >= 1 && data.sheetTitle.size() <= 140 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 && data.updatedBy == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRegistration(data, passId) {
+      return data.keys().hasAll([
+          'passId',
+          'parentName',
+          'studentName',
+          'phoneNumber',
+          'email',
+          'address',
+          'dishNote',
+          'registeredAt',
+          'checkedIn',
+          'sheetSynced',
+          'parentEmailSent',
+          'organizerNotified',
+          'syncedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'passId',
+          'parentName',
+          'studentName',
+          'phoneNumber',
+          'email',
+          'address',
+          'dishNote',
+          'registeredAt',
+          'checkedIn',
+          'sheetSynced',
+          'parentEmailSent',
+          'organizerNotified',
+          'syncedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.passId is string && data.passId == passId && data.passId.size() >= 5 && data.passId.size() <= 32 && data.passId.matches('^[A-Z0-9-]+$') &&
+        data.parentName is string && data.parentName.size() >= 2 && data.parentName.size() <= 100 &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 10 && data.phoneNumber.size() <= 15 && data.phoneNumber.matches('^[0-9]+$') &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 260 &&
+        data.dishNote is string && data.dishNote.size() <= 120 &&
+        data.registeredAt is string && data.registeredAt.size() >= 10 && data.registeredAt.size() <= 40 &&
+        data.checkedIn is bool &&
+        data.sheetSynced is bool &&
+        data.parentEmailSent is bool &&
+        data.organizerNotified is bool &&
+        data.syncedBy is string && data.syncedBy.size() >= 1 && data.syncedBy.size() <= 128 && data.syncedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Trusted admin marker docs (never client-writable)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Public non-PII competition display metadata
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(eventId) && isValidEventSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(eventId) && isValidEventSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'hostelName',
+          'schoolName',
+          'eventDateLabel',
+          'venueLabel',
+          'reportingTimeLabel',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Private organizer Google Sheet configuration
+    match /organizerConfig/{configId} {
+      allow get: if isAdmin() && isValidId(configId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) && isValidOrganizerConfig(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) && isValidOrganizerConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'sheetId',
+          'sheetUrl',
+          'sheetTitle',
+          'updatedBy',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // Private parent registration backups (strictly organizer-only — zero public PII exposure)
+    match /registrations/{passId} {
+      allow get: if isAdmin() && isValidId(passId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(passId) && isValidRegistration(incoming(), passId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(passId) && isValidRegistration(incoming(), passId) &&
+        incoming().passId == existing().passId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'parentName',
+          'studentName',
+          'phoneNumber',
+          'email',
+          'address',
+          'dishNote',
+          'registeredAt',
+          'checkedIn',
+          'sheetSynced',
+          'parentEmailSent',
+          'organizerNotified',
+          'syncedBy',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(passId);
+    }
+  }
+}
